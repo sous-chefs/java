@@ -8,6 +8,13 @@ Standardise files with files in sous-chefs/repo-management
 
 Standardise files with files in sous-chefs/repo-management
 
+## [15.1.0](https://github.com/sous-chefs/java/compare/v15.0.0...v15.1.0) (2026-12-23)
+
+
+### Features
+
+* configure OpenJDK repositories and source installs ([#769](https://github.com/sous-chefs/java/issues/769)) ([b8fea01](https://github.com/sous-chefs/java/commit/b8fea01656ec47b766230a5f33bac01f9654a8ac))
+
 ## [15.0.0](https://github.com/sous-chefs/java/compare/14.0.1...v15.0.0) (2026-06-22)
 
 
