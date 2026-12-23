@@ -12,7 +12,7 @@ use 'partial/_openjdk'
 property :pkg_names, [String, Array],
           description: 'List of packages to install'
 
-property :pkg_version, String,
+property :pkg_version, [String, Array],
           description: 'Package version to install'
 
 property :java_home, String,
@@ -25,22 +25,27 @@ property :alternatives_priority, Integer,
           default: 1062,
           description: 'Alternatives priority to set for this Java'
 
-property :repository_uri, String,
-          description: 'URI for the repository mirror (e.g., "https://custom-mirror.example.com/openjdk/ubuntu")'
+use 'partial/_openjdk_package_options'
 
 action :install do
   pkg_names = new_resource.pkg_names || default_openjdk_pkg_names(new_resource.version)
   java_home = new_resource.java_home || default_openjdk_pkg_java_home(new_resource.version)
   bin_cmds = new_resource.bin_cmds || default_bin_cmds(new_resource.version)
 
-  if platform?('ubuntu')
-    apt_repository 'openjdk-r-ppa' do
+  if platform?('ubuntu') && new_resource.manage_repository
+    apt_repository new_resource.repository_name do
       uri new_resource.repository_uri || 'ppa:openjdk-r'
+      distribution new_resource.repository_distribution if new_resource.repository_distribution
+      components new_resource.repository_components if new_resource.repository_components
     end
   end
 
   pkg_version =
-    if new_resource.pkg_version && pkg_names.is_a?(String)
+    if new_resource.pkg_version.is_a?(Array)
+      raise ArgumentError, 'Specify one version per package' unless pkg_names.is_a?(Array) && pkg_names.length == new_resource.pkg_version.length
+
+      new_resource.pkg_version
+    elsif new_resource.pkg_version && pkg_names.is_a?(String)
       new_resource.pkg_version
     elsif new_resource.pkg_version && pkg_names.is_a?(Array)
       Array.new(pkg_names.size, new_resource.pkg_version)
@@ -48,6 +53,7 @@ action :install do
 
   package pkg_names do
     version pkg_version if pkg_version
+    options new_resource.package_options if new_resource.package_options
   end
 
   java_alternatives 'set-java-alternatives' do
@@ -77,9 +83,11 @@ action :remove do
     action :remove
   end
 
-  if platform?('ubuntu')
-    apt_repository 'openjdk-r-ppa' do
-      uri 'ppa:openjdk-r'
+  if platform?('ubuntu') && new_resource.manage_repository
+    apt_repository new_resource.repository_name do
+      uri new_resource.repository_uri || 'ppa:openjdk-r'
+      distribution new_resource.repository_distribution if new_resource.repository_distribution
+      components new_resource.repository_components if new_resource.repository_components
       action :remove
     end
   end

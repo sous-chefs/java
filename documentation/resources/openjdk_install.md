@@ -29,7 +29,7 @@ Introduced: v8.0.0
 | reset_alternatives    | Boolean         |         | Whether to reset alternatives before setting        |                    |
 | skip_alternatives     | Boolean         | `false` | Skip alternatives installation completely           |                    |
 | pkg_names             | Array           |         | List of packages to install                         |                    |
-| pkg_version           | String          |         | Package version to install                          |                    |
+| pkg_version           | String or Array |         | Package version to install                          |                    |
 | install_type          | String          |         | Installation type                                   | `package` `source` |
 | source_install_dir    | String          |         | Source install directory                            |                    |
 
@@ -62,3 +62,19 @@ end
 For source installs, custom URLs install into a directory derived from the archive name unless
 `java_home` or `source_install_dir` is set. Source archives must contain a single top-level
 directory because the source installer strips one leading path component during extraction.
+
+## Package controls
+
+For Ubuntu use `repository_name`, `repository_uri`, `repository_distribution`
+and `repository_components` to manage a mirror. Set `manage_repository false`
+to leave repositories untouched during install and removal. Supply
+`package_options` to the package manager. When using multiple packages,
+`pkg_version` may be an array of versions in the same order.
+
+## Archive and profile controls
+
+Source installs accept `archive_cache_dir` and `archive_mode` (default
+`0644`). The cache filename excludes URL query strings. Set
+`strip_components 0` for flat archives or use the default of one.
+Set `profile_path` to use a separate profile per runtime. With
+`manage_profile false`, install and removal leave the profile untouched.
