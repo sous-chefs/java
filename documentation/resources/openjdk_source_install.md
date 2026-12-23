@@ -70,3 +70,11 @@ end
 
 Source archives must contain a single top-level directory. The resource extracts archives with
 one leading path component stripped so the archive contents land directly in `java_home`.
+
+## Archive and profile controls
+
+Source installs accept `archive_cache_dir` and `archive_mode` (default
+`0644`). The cache filename excludes URL query strings. Set
+`strip_components 0` for flat archives or use the default of one.
+Set `profile_path` to use a separate profile per runtime. With
+`manage_profile false`, install and removal leave the profile untouched.

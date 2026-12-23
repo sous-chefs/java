@@ -18,7 +18,7 @@ Introduced: v8.1.0
 | --- | --- | --- | --- |
 | version | String | | Java major version to install |
 | pkg_names | Array | `default_openjdk_pkg_names(version)` | List of packages to install |
-| pkg_version | String | `nil` | Package version to install |
+| pkg_version | String or Array | `nil` | Package version to install |
 | java_home | String | Based on the version | Set to override the java_home |
 | default | Boolean | `true` | Whether to set this as the default Java |
 | bin_cmds | Array | `default_bin_cmds(version)` | A list of bin_cmds based on the version and variant |
@@ -46,3 +46,11 @@ end
 ## Architecture Support
 
 This resource supports installation on both x86_64 and ARM64 architectures. On ARM64 platforms (like ARM Macs or ARM-based cloud instances), package paths may include architecture-specific suffixes in paths (e.g., `-arm64` or `-aarch64`).
+
+## Package controls
+
+For Ubuntu use `repository_name`, `repository_uri`, `repository_distribution`
+and `repository_components` to manage a mirror. Set `manage_repository false`
+to leave repositories untouched during install and removal. Supply
+`package_options` to the package manager. When using multiple packages,
+`pkg_version` may be an array of versions in the same order.

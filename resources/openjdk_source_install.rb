@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require 'shellwords'
+require 'uri'
+
 provides :openjdk_source_install
 unified_mode true
 include Java::Cookbook::OpenJdkHelpers
@@ -29,13 +32,20 @@ use 'partial/_common'
 use 'partial/_linux'
 use 'partial/_java_home'
 use 'partial/_openjdk'
+use 'partial/_openjdk_source_options'
 
 action :install do
   url = new_resource.url || default_openjdk_url(new_resource.version, new_resource.variant)
   checksum = new_resource.checksum || default_openjdk_checksum(new_resource.version)
   java_home = resolved_java_home(url)
   bin_cmds = new_resource.bin_cmds || default_bin_cmds(new_resource.version)
-  tarball_name = url.split('/').last
+  tarball_name = ::URI.parse(url).path.to_s.split('/', -1).last
+  raise ArgumentError, 'Expected an archive filename' if tarball_name.to_s.empty? || %w(. ..).include?(tarball_name)
+
+  archive_path = ::File.join(new_resource.archive_cache_dir, tarball_name)
+  directory new_resource.archive_cache_dir do
+    recursive true
+  end unless ::Dir.exist?(new_resource.archive_cache_dir)
 
   directory java_home do
     owner new_resource.java_home_owner
@@ -44,17 +54,17 @@ action :install do
     recursive true
   end
 
-  remote_file "#{Chef::Config[:file_cache_path]}/#{tarball_name}" do
+  remote_file archive_path do
     source url
     checksum checksum
     retries new_resource.retries
     retry_delay new_resource.retry_delay
-    mode '644'
+    mode new_resource.archive_mode
   end
 
-  archive_file "#{Chef::Config[:file_cache_path]}/#{tarball_name}" do
+  archive_file archive_path do
     destination java_home
-    strip_components 1
+    strip_components new_resource.strip_components
     overwrite true
     owner new_resource.java_home_owner
     group new_resource.java_home_group
@@ -72,8 +82,9 @@ action :install do
     action :set
   end
 
-  file '/etc/profile.d/java.sh' do
-    content "export JAVA_HOME=#{java_home}\n"
+  file new_resource.profile_path do
+    only_if { new_resource.manage_profile }
+    content "export JAVA_HOME=#{Shellwords.escape(java_home)}\n"
     owner 'root'
     group 'root'
     mode '0644'
@@ -81,8 +92,7 @@ action :install do
 end
 
 action :remove do
-  url = new_resource.url || default_openjdk_url(new_resource.version, new_resource.variant)
-  java_home = resolved_java_home(url)
+  java_home = resolved_java_home(new_resource.url)
   bin_cmds = new_resource.bin_cmds || default_bin_cmds(new_resource.version)
 
   java_alternatives 'unset-java-alternatives' do
@@ -100,7 +110,8 @@ action :remove do
     action :delete
   end
 
-  file '/etc/profile.d/java.sh' do
+  file new_resource.profile_path do
+    only_if { new_resource.manage_profile }
     action :delete
   end
 end
