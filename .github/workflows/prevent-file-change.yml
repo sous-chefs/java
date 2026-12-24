@@ -1,0 +1,17 @@
+---
+name: prevent-file-change
+
+"on":
+  # Use the default-branch workflow for protected-path checks.
+  pull_request_target:
+    types:
+      - opened
+      - reopened
+      - edited
+      - synchronize
+
+jobs:
+  prevent-file-change:
+    uses: sous-chefs/.github/.github/workflows/prevent-file-change.yml@v9.0.4
+    permissions:
+      pull-requests: read
