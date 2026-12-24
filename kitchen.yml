@@ -118,3 +118,12 @@ suites:
     verifier:
       inspec_tests: [test/integration/corretto]
       inputs: { java_version: "17" }
+
+  - name: managed-jdk
+    includes: [debian-12]
+    provisioner:
+      named_run_list: managed_jdk
+    run_list:
+      - recipe[test::managed_jdk]
+    verifier:
+      inspec_tests: [test/integration/managed_jdk]
