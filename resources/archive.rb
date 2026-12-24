@@ -22,7 +22,7 @@ action :install do
   directory new_resource.root do
     recursive true
     mode '0755'
-    only_if { !::File.directory?(new_resource.root) }
+    not_if { ::File.directory?(new_resource.root) }
   end
 
   converge_by("Install verified Java archive in #{home}") do
