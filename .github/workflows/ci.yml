@@ -17,7 +17,6 @@ jobs:
       checks: write
       pull-requests: write
       statuses: write
-    secrets: inherit
 
   integration:
     needs: "lint-unit"
