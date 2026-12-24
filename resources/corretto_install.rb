@@ -5,10 +5,16 @@ unified_mode true
 include Java::Cookbook::CorrettoHelpers
 
 property :full_version, String,
-          description: 'Used to configure the package directory, change this is the version installed by the package is no longer correct'
+          description: 'Pin the Corretto release for the archive URL and installation directory'
 
 property :url, String,
-          default: lazy { default_corretto_url(version) },
+          default: lazy {
+            if full_version && !full_version.match?(/\A#{Regexp.escape(version)}(?:\.\d+)+\z/)
+              raise ArgumentError, 'full_version must be a numeric release of the requested Corretto major'
+            end
+
+            default_corretto_url(full_version || version)
+          },
           description: 'The URL to download from'
 
 property :checksum, String,
