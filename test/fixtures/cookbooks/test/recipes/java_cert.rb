@@ -11,6 +11,23 @@ java_certificate 'java_certificate_test' do
   java_home certificate_java_home if certificate_java_home
 end
 
+java_keystore '/tmp/java-truststore.p12' do
+  java_version version
+  java_home certificate_java_home if certificate_java_home
+  keystore_passwd 'changeit'
+  bundle_file '/tmp/java_certificate_test.pem'
+  aliases %w(fixture)
+end
+
+java_certificate 'fixture' do
+  java_version version
+  java_home certificate_java_home if certificate_java_home
+  cacerts false
+  keystore_path '/tmp/java-truststore.p12'
+  minimum_valid_days 30
+  action :check
+end
+
 java_certificate 'java_certificate_ssl_endpoint' do
   ssl_endpoint 'google.com:443'
   java_version version
