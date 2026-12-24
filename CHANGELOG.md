@@ -8,6 +8,16 @@ Standardise files with files in sous-chefs/repo-management
 
 Standardise files with files in sous-chefs/repo-management
 
+## [15.2.0](https://github.com/sous-chefs/java/compare/v15.1.0...v15.2.0) (2026-12-24)
+
+
+### Features
+
+* build jlink runtimes and manage JVM arguments and Flight Recorder ([#774](https://github.com/sous-chefs/java/issues/774)) ([6d357f7](https://github.com/sous-chefs/java/commit/6d357f71c913cead4311028b491dfe20eb4aaaef))
+* install offline JDKs and manage version links, inventory and retirement ([#773](https://github.com/sous-chefs/java/issues/773)) ([446f843](https://github.com/sous-chefs/java/commit/446f8435050fef1668c72634573f4bae6647581e))
+* install Zulu, Microsoft and GraalVM JDKs and honor Corretto version pins ([#772](https://github.com/sous-chefs/java/issues/772)) ([e42f811](https://github.com/sous-chefs/java/commit/e42f811fc43d5e376e8d0ac524ba40b516aa3c53))
+* stage Java truststore updates and manage bundles and certificate expiry ([#771](https://github.com/sous-chefs/java/issues/771)) ([b889fe5](https://github.com/sous-chefs/java/commit/b889fe547e49d37192b6ae337a14b90a0ed01430))
+
 ## [15.1.0](https://github.com/sous-chefs/java/compare/v15.0.0...v15.1.0) (2026-12-23)
 
 
