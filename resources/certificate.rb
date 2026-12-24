@@ -34,6 +34,7 @@ property :keystore_path,
 property :keystore_passwd,
           String,
           default: 'changeit',
+          sensitive: true,
           description: 'Password to the keystore'
 
 property :cert_data,
@@ -63,92 +64,37 @@ property :file_cache_path,
           default: Chef::Config[:file_cache_path],
           description: 'Location to store certificate files'
 
+property :minimum_valid_days, Integer, callbacks: { 'must be non-negative' => ->(days) { days >= 0 } },
+                                       description: 'Require certificates to remain valid for at least this many days'
+
 action :install do
-  require 'openssl'
-
-  keystore_arguments = keystore_argument(new_resource.cacerts, new_resource.keystore_path)
-
-  certdata = new_resource.cert_data || fetch_certdata
-
-  hash = OpenSSL::Digest::SHA512.hexdigest(certdata)
-  certfile = ::File.join(new_resource.file_cache_path, "#{new_resource.cert_alias}.cert.#{hash}")
-
-  cmd = keytool('-list', *keystore_arguments, '-storepass', new_resource.keystore_passwd, '-rfc', '-alias', new_resource.cert_alias)
-  cmd.run_command
-  keystore_cert = cmd.stdout.gsub("\r\n", "\n")[/^-----BEGIN CERTIFICATE-----\n.*?^-----END CERTIFICATE-----$/m].to_s
-
-  keystore_cert_digest = keystore_cert.empty? ? nil : OpenSSL::Digest::SHA512.hexdigest(OpenSSL::X509::Certificate.new(keystore_cert).to_der)
-  certfile_digest = OpenSSL::Digest::SHA512.hexdigest(OpenSSL::X509::Certificate.new(certdata).to_der)
-  if keystore_cert_digest == certfile_digest
-    Chef::Log.debug("Certificate \"#{new_resource.cert_alias}\" in keystore \"#{new_resource.keystore_path}\" is up-to-date.")
-  else
-    cmd = keytool('-list', *keystore_arguments, '-storepass', new_resource.keystore_passwd, '-v')
-    cmd.run_command
-    Chef::Log.debug(cmd.format_for_exception)
-    Chef::Application.fatal!("Error querying keystore for existing certificate: #{cmd.exitstatus}", cmd.exitstatus) unless cmd.exitstatus == 0
-
-    if keystore_has_alias?(cmd.stdout)
-      converge_by("delete existing certificate #{new_resource.cert_alias} from #{new_resource.keystore_path}") do
-        cmd = keytool('-delete', '-alias', new_resource.cert_alias, *keystore_arguments, '-storepass', new_resource.keystore_passwd)
-        cmd.run_command
-        Chef::Log.debug(cmd.format_for_exception)
-        unless cmd.exitstatus == 0
-          Chef::Application.fatal!("Error deleting existing certificate \"#{new_resource.cert_alias}\" in " \
-              "keystore so it can be updated: #{cmd.exitstatus}", cmd.exitstatus)
-        end
-      end
-    end
-
-    ::FileUtils.mkdir_p(new_resource.file_cache_path)
-    ::File.open(certfile, 'w', 0o644) { |f| f.write(certdata) }
-
-    converge_by("add certificate #{new_resource.cert_alias} to keystore #{new_resource.keystore_path}") do
-      cmd = keytool('-import', '-trustcacerts', '-alias', new_resource.cert_alias, '-file', certfile, *keystore_arguments, '-storepass', new_resource.keystore_passwd, '-noprompt')
-      cmd.run_command
-      Chef::Log.debug(cmd.format_for_exception)
-
-      unless cmd.exitstatus == 0
-        FileUtils.rm_f(certfile)
-        Chef::Application.fatal!("Error importing certificate into keystore: #{cmd.exitstatus}", cmd.exitstatus)
-      end
-    end
+  store = certificate_store
+  pending = store.changes({ new_resource.cert_alias => new_resource.cert_data || fetch_certdata }, new_resource.minimum_valid_days)
+  unless pending.empty?
+    converge_by("install certificate #{new_resource.cert_alias}") { store.update(pending) }
   end
 end
 
+action :check do
+  certificate_store.check(new_resource.cert_alias, new_resource.minimum_valid_days || 0)
+end
+
 action :remove do
-  keystore_arguments = keystore_argument(new_resource.cacerts, new_resource.keystore_path)
-
-  cmd = keytool('-list', *keystore_arguments, '-storepass', new_resource.keystore_passwd, '-v')
-  cmd.run_command
-  does_not_exist = cmd.stdout[/Alias <#{Regexp.escape(new_resource.cert_alias)}> does not exist/]
-  Chef::Application.fatal!("Error querying keystore for existing certificate: #{cmd.exitstatus}", cmd.exitstatus) unless (cmd.exitstatus == 0) || does_not_exist
-
-  if keystore_has_alias?(cmd.stdout)
-    converge_by("remove certificate #{new_resource.cert_alias} from #{new_resource.keystore_path}") do
-      cmd = keytool('-delete', '-alias', new_resource.cert_alias, *keystore_arguments, '-storepass', new_resource.keystore_passwd)
-      cmd.run_command
-      unless cmd.exitstatus == 0
-        Chef::Application.fatal!("Error deleting existing certificate \"#{new_resource.cert_alias}\" in " \
-            "keystore so it can be updated: #{cmd.exitstatus}", cmd.exitstatus)
-      end
-    end
+  store = certificate_store
+  if store.entries.key?(new_resource.cert_alias.downcase)
+    converge_by("remove certificate #{new_resource.cert_alias}") { store.remove(new_resource.cert_alias) }
   end
-
   FileUtils.rm_f(::Dir.glob(::File.join(new_resource.file_cache_path, "#{new_resource.cert_alias}.cert.*")))
 end
 
 action_class do
-  def keytool(*args)
-    if platform?('windows')
-      # The verbose listing localises alias labels by default.
-      Mixlib::ShellOut.new(::File.join(new_resource.java_home, 'bin', 'keytool.exe'), '-J-Duser.language=en', '-J-Duser.country=US', *args)
-    else
-      Mixlib::ShellOut.new(::File.join(new_resource.java_home, 'bin', 'keytool'), *args)
-    end
-  end
-
-  def keystore_has_alias?(output)
-    output.match?(/^Alias name: #{Regexp.escape(new_resource.cert_alias)}[ \t]*\r?$/i)
+  def certificate_store
+    path = if new_resource.cacerts
+             ::File.join(new_resource.java_home, 'lib', 'security', 'cacerts')
+           else
+             new_resource.keystore_path
+           end
+    Java::Cookbook::Truststore.new(new_resource.java_home, path, new_resource.keystore_passwd)
   end
 
   def fetch_certdata
@@ -162,13 +108,13 @@ action_class do
       cmd.run_command
       Chef::Log.debug(cmd.format_for_exception)
 
-      Chef::Application.fatal!("Error returned when attempting to retrieve certificate from remote endpoint #{certendpoint}: #{cmd.exitstatus}", cmd.exitstatus) unless cmd.exitstatus == 0
+      raise "Error returned when attempting to retrieve certificate from remote endpoint #{certendpoint}: #{cmd.exitstatus}" unless cmd.exitstatus == 0
 
       certout = cmd.stdout[/-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----/m].to_s
       return certout unless certout.empty?
-      Chef::Application.fatal!("Unable to parse certificate from openssl query of #{certendpoint}.", 999)
+      raise "Unable to parse certificate from openssl query of #{certendpoint}."
     end
 
-    Chef::Application.fatal!('At least one of cert_data, cert_file or ssl_endpoint attributes must be provided.', 999)
+    raise 'At least one of cert_data, cert_file or ssl_endpoint attributes must be provided.'
   end
 end
