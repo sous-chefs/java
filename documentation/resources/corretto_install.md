@@ -17,8 +17,8 @@ Introduced: v8.0.0
 | Name | Type | Default | Description |
 | --- | --- | --- | --- |
 | version | String | | Java version to install |
-| full_version | String | | Used to configure the package directory, change this is the version installed by the package is no longer correct |
-| url | String | `default_corretto_url(version)` | The URL to download from |
+| full_version | String | | Pin the archive and installation directory to a specific Corretto release |
+| url | String | Based on the pinned or default release | The URL to download from |
 | checksum | String | | The checksum for the downloaded file |
 | java_home | String | Based on the version | Set to override the java_home |
 | java_home_mode | Integer, String | `0755` | The permission for the Java home directory |
@@ -41,8 +41,19 @@ corretto_install '11'
 To install Corretto 11 and set it as second highest priority:
 
 ```ruby
-corretto_install '8' do
+corretto_install '11' do
   alternatives_priority 2
+end
+```
+
+Pin a release using the major version and the complete Amazon build number.
+An explicit `url` still overrides the default download location. Use the
+matching SHA-256 for the target architecture.
+
+```ruby
+corretto_install '17' do
+  full_version '17.0.12.7.1'
+  checksum node.run_state.fetch('corretto_sha256')
 end
 ```
 
